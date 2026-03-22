@@ -11,7 +11,6 @@ export default class PaneManagerPlugin extends Plugin {
   private mutationObs: MutationObserver | null = null;
   private handlers = new Map<HTMLElement, (e: MouseEvent) => void>();
   private pinnedWidths = new Map<string, number>();
-  private customWidths = new Map<string, number>();
   private applying = false;
   private recalcDebounced: () => void;
 
@@ -156,15 +155,15 @@ export default class PaneManagerPlugin extends Plugin {
 
   private togglePin(el: HTMLElement) {
     if (el.hasClass("pm-collapsed")) return;
-    const fp = this.filePath(el);
-    if (!fp) return;
+    const id = this.leafId(el);
+    if (!id) return;
 
     if (el.hasClass("pm-pinned")) {
       el.removeClass("pm-pinned");
-      this.pinnedWidths.delete(fp);
+      this.pinnedWidths.delete(id);
     } else {
       el.addClass("pm-pinned");
-      this.pinnedWidths.set(fp, el.offsetWidth);
+      this.pinnedWidths.set(id, el.offsetWidth);
     }
     this.applyAndSave();
   }
@@ -206,16 +205,13 @@ export default class PaneManagerPlugin extends Plugin {
       handle.removeClass("pm-resize-active");
 
       const finalW = leaf.offsetWidth;
-      const fp = this.filePath(leaf);
-      if (fp) {
-        this.customWidths.set(fp, finalW);
+      const id = this.leafId(leaf);
+      if (id) {
         // Auto-pin when resized
         if (!leaf.hasClass("pm-pinned")) {
           leaf.addClass("pm-pinned");
-          this.pinnedWidths.set(fp, finalW);
-        } else {
-          this.pinnedWidths.set(fp, finalW);
         }
+        this.pinnedWidths.set(id, finalW);
         this.applyAndSave();
       }
     };
@@ -252,8 +248,8 @@ export default class PaneManagerPlugin extends Plugin {
 
     leaves.forEach((leaf) => {
       if (leaf.hasClass("pm-collapsed")) return;
-      const fp = this.filePath(leaf);
-      if (fp && this.pinnedWidths.has(fp)) { pinnedTotal += this.pinnedWidths.get(fp)!; }
+      const id = this.leafId(leaf);
+      if (id && this.pinnedWidths.has(id)) { pinnedTotal += this.pinnedWidths.get(id)!; }
       else { autoCount++; }
     });
 
@@ -263,9 +259,9 @@ export default class PaneManagerPlugin extends Plugin {
 
     leaves.forEach((leaf, i) => {
       const collapsed = leaf.hasClass("pm-collapsed");
-      const fp = this.filePath(leaf);
-      const pinned = !collapsed && fp && this.pinnedWidths.has(fp);
-      const w = collapsed ? 0 : pinned ? this.pinnedWidths.get(fp!)! : autoW;
+      const id = this.leafId(leaf);
+      const pinned = !collapsed && id && this.pinnedWidths.has(id);
+      const w = collapsed ? 0 : pinned ? this.pinnedWidths.get(id!)! : autoW;
       const s = leaf.style;
 
       s.setProperty("flex", `0 0 ${w}px`, "important");
@@ -316,13 +312,13 @@ export default class PaneManagerPlugin extends Plugin {
   private saveState() {
     const collapsed: string[] = [];
     document.querySelectorAll(".pm-collapsed").forEach((el) => {
-      const fp = this.filePath(el as HTMLElement);
-      if (fp) collapsed.push(fp);
+      const id = this.leafId(el as HTMLElement);
+      if (id) collapsed.push(id);
     });
     localStorage.setItem(STORAGE_COLLAPSED, JSON.stringify(collapsed));
 
     const pinned: Record<string, number> = {};
-    this.pinnedWidths.forEach((w, fp) => { pinned[fp] = w; });
+    this.pinnedWidths.forEach((w, id) => { pinned[id] = w; });
     localStorage.setItem(STORAGE_PINNED, JSON.stringify(pinned));
   }
 
@@ -333,16 +329,16 @@ export default class PaneManagerPlugin extends Plugin {
     try {
       const collapsed = JSON.parse(localStorage.getItem(STORAGE_COLLAPSED) || "[]") as string[];
       this.leaves(c).forEach((leaf) => {
-        const fp = this.filePath(leaf);
-        if (fp && collapsed.includes(fp)) leaf.addClass("pm-collapsed");
+        const id = this.leafId(leaf);
+        if (id && collapsed.includes(id)) leaf.addClass("pm-collapsed");
       });
     } catch {}
 
     try {
       const pinned = JSON.parse(localStorage.getItem(STORAGE_PINNED) || "{}") as Record<string, number>;
       this.leaves(c).forEach((leaf) => {
-        const fp = this.filePath(leaf);
-        if (fp && pinned[fp]) { leaf.addClass("pm-pinned"); this.pinnedWidths.set(fp, pinned[fp]); }
+        const id = this.leafId(leaf);
+        if (id && pinned[id]) { leaf.addClass("pm-pinned"); this.pinnedWidths.set(id, pinned[id]); }
       });
     } catch {}
   }
@@ -360,6 +356,15 @@ export default class PaneManagerPlugin extends Plugin {
   private forLeaves(fn: (leaf: HTMLElement) => void) {
     const c = this.container();
     if (c) this.leaves(c).forEach(fn);
+  }
+
+  private leafId(el: HTMLElement): string | null {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      if (leaf.containerEl === el || leaf.containerEl.contains(el) || el.contains(leaf.containerEl)) {
+        return (leaf as any).id || null;
+      }
+    }
+    return null;
   }
 
   private filePath(el: HTMLElement): string | null {

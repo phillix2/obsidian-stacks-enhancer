@@ -29,6 +29,11 @@
   border-right: 1px solid var(--tab-outline-color, var(--divider-color)) !important;
 }
 
+/* Right border on the last header (rightmost pane spine) */
+.mod-stacked .workspace-tab-header:last-of-type {
+  border-right: 1px solid var(--tab-outline-color, var(--divider-color)) !important;
+}
+
 /* ===== Replace page icon with pin in stacked tab headers ===== */
 
 .mod-stacked .workspace-tab-header .workspace-tab-header-inner-icon > svg {
@@ -113,10 +118,15 @@ body.pm-resizing {
   transition: flex 0.2s ease, width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease;
 }
 
-/* ===== Ensure headers always visible above leaves ===== */
+/* ===== Ensure collapsed headers visible above leaves ===== */
 
 .mod-stacked .workspace-tab-header {
   z-index: 5 !important;
+}
+
+/* ===== Prevent spine from covering leaf content ===== */
+.mod-stacked .workspace-leaf > .workspace-leaf-content {
+  padding-left: 26px !important;
 }
 
 /* ===== Cursor hint for collapsible headers ===== */
@@ -125,3 +135,4 @@ body.pm-resizing {
 .mod-stacked .workspace-leaf.mod-active > .workspace-tab-header {
   cursor: pointer;
 }
+
