@@ -1,0 +1,9 @@
+{
+  "id": "stacks-enhancer",
+  "name": "Stacks Enhancer",
+  "version": "1.0.0",
+  "minAppVersion": "0.15.0",
+  "description": "Collapse/expand and pin panes in stacked tabs mode. Enhances Obsidian's native stacked tabs.",
+  "author": "Felipe Alanis",
+  "isDesktopOnly": true
+}
