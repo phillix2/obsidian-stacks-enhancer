@@ -76,7 +76,13 @@ export default class PaneManagerPlugin extends Plugin {
     const c = this.container();
     if (!c) return;
     if (!this.resizeObs) {
-      this.resizeObs = new ResizeObserver(() => this.recalcDebounced());
+      let lastW = 0;
+      this.resizeObs = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width || 0;
+        if (Math.abs(w - lastW) < 2) return; // ignore sub-pixel changes
+        lastW = w;
+        this.recalcDebounced();
+      });
       this.resizeObs.observe(c);
     }
     if (!this.mutationObs) {
@@ -299,10 +305,16 @@ export default class PaneManagerPlugin extends Plugin {
     setTimeout(() => { this.applying = false; }, 50);
   }
 
+  private enforceTimer: ReturnType<typeof setTimeout> | null = null;
   private enforce(ms: number) {
-    const end = Date.now() + ms;
-    const tick = () => { if (Date.now() > end) return; this.applyLayout(); requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
+    // Apply a few times with decreasing frequency instead of every frame
+    if (this.enforceTimer) clearTimeout(this.enforceTimer);
+    const times = [0, 50, 150, 300];
+    times.forEach((delay) => {
+      if (delay <= ms) setTimeout(() => this.applyLayout(), delay);
+    });
+    // Final apply at the end
+    this.enforceTimer = setTimeout(() => { this.applyLayout(); this.enforceTimer = null; }, ms);
   }
 
   private applyAndSave() { this.applyLayout(); this.saveState(); }
